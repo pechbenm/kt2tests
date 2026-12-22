@@ -1,0 +1,156 @@
+{
+ "info": {
+  "name": "Microservices",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "1. Основные сценарии",
+   "item": [
+    {
+     "name": "Создать пользователя",
+     "request": {
+      "method": "POST",
+      "url": "http://localhost:5001/users",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\"name\":\"Анна\",\"email\":\"anna@example.com\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "exec": [
+         "pm.test('Статус 201', () => pm.response.to.have.status(201));",
+         "pm.collectionVariables.set('userId', pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Получить пользователя",
+     "request": {
+      "method": "GET",
+      "url": "http://localhost:5001/users/{{userId}}"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "exec": [
+         "pm.test('Статус 200', () => pm.response.to.have.status(200));",
+         "pm.test('Ответ быстрее 1000 мс', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Создать заказ",
+     "request": {
+      "method": "POST",
+      "url": "http://localhost:5002/orders",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\"userId\":{{userId}},\"product\":\"Ноутбук\",\"quantity\":1}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "exec": [
+         "pm.test('Статус 201', () => pm.response.to.have.status(201));",
+         "pm.test('Есть данные пользователя', () => pm.expect(pm.response.json().user.email).to.eql('anna@example.com'));",
+         "pm.collectionVariables.set('orderId', pm.response.json().order.id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Получить заказ",
+     "request": {
+      "method": "GET",
+      "url": "http://localhost:5002/orders/{{orderId}}"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "exec": [
+         "pm.test('Статус 200', () => pm.response.to.have.status(200));",
+         "pm.test('Ответ быстрее 1000 мс', () => pm.expect(pm.response.responseTime).to.be.below(1000));",
+         "pm.test('Время между сервисами < 500 мс', () => pm.expect(Number(pm.response.headers.get('X-User-Service-Ms'))).to.be.below(500));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Несуществующий пользователь",
+     "request": {
+      "method": "POST",
+      "url": "http://localhost:5002/orders",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\"userId\":999,\"product\":\"Мышь\",\"quantity\":1}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "exec": [
+         "pm.test('Статус 404', () => pm.response.to.have.status(404));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "2. UserService остановлен",
+   "item": [
+    {
+     "name": "Заказ без UserService",
+     "request": {
+      "method": "GET",
+      "url": "http://localhost:5002/orders/{{orderId}}"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "exec": [
+         "pm.test('Статус 503', () => pm.response.to.have.status(503));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
